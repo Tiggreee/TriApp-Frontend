@@ -1,6 +1,6 @@
 import { type CSSProperties, useState } from 'react';
 import { Link } from 'react-router';
-import { art, PLACES } from '../data/places';
+import { art, MINI_APPS, PLACES } from '../data/places';
 import { useUnlock } from '../hooks/useUnlock';
 import { speak } from '../lib/speech';
 import { useSession } from '../state/session';
@@ -104,6 +104,37 @@ export default function Home() {
           );
         })}
       </ul>
+
+      <section className="r-stack r-play" aria-labelledby="play-title">
+        <h2 id="play-title">Para jugar y crear</h2>
+        <ul className="r-places">
+          {MINI_APPS.map((app) => (
+            <li key={app.to}>
+              <Link
+                to={app.to}
+                className="r-place"
+                style={{ '--hue': app.hue } as CSSProperties}
+                onClick={() => speak(app.label)}
+              >
+                <span className="r-place__art">
+                  <img
+                    src={app.art}
+                    width="300"
+                    height="240"
+                    loading="lazy"
+                    decoding="async"
+                    alt=""
+                  />
+                </span>
+                <span className="r-place__text">
+                  <b>{app.label}</b>
+                  <span>{app.blurb}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

@@ -19,6 +19,9 @@ const PatternGame = lazy(() => import('./pages/PatternGame'));
 const RhythmGame = lazy(() => import('./pages/RhythmGame'));
 const MemoryGame = lazy(() => import('./pages/MemoryGame'));
 const DanceGame = lazy(() => import('./pages/DanceGame'));
+const Paint = lazy(() => import('./pages/Paint'));
+const Piano = lazy(() => import('./pages/Piano'));
+const Counting = lazy(() => import('./pages/Counting'));
 const Premium = lazy(() => import('./pages/Premium'));
 const ContentBrowser = lazy(() => import('./pages/ContentBrowser'));
 
@@ -61,6 +64,9 @@ export function App() {
           <Route path="games/memory" element={<MemoryGame />} />
           <Route path="games/dance" element={<DanceGame />} />
           <Route path="games/pattern" element={<PatternGame />} />
+          <Route path="pintar" element={<Paint />} />
+          <Route path="piano" element={<Piano />} />
+          <Route path="contar" element={<Counting />} />
           <Route path="premium" element={<Premium />} />
           <Route
             path="makeup/tutoriales"

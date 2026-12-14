@@ -55,3 +55,28 @@ export const PLACES: Place[] = [
     art: art('instruments'),
   },
 ];
+
+/** Small play-and-create apps: offered on the home screen, work offline, need no account. */
+export const MINI_APPS: Place[] = [
+  {
+    to: '/pintar',
+    label: 'Pintar',
+    blurb: 'Elige un color y toca el dibujo.',
+    hue: 30,
+    art: art('tip-2'),
+  },
+  {
+    to: '/piano',
+    label: 'Piano',
+    blurb: 'Toca libre o sigue la tecla que brilla.',
+    hue: 270,
+    art: art('out-astro'),
+  },
+  {
+    to: '/contar',
+    label: 'Contar',
+    blurb: 'Cuenta y suma hasta diez.',
+    hue: 180,
+    art: art('out-chef'),
+  },
+];

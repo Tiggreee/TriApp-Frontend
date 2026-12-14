@@ -1,11 +1,11 @@
 import { type CSSProperties, useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { PLACES } from '../data/places';
+import { MINI_APPS, PLACES } from '../data/places';
 
 /** "Back to town" link, title, description and the guide capybara of a section. */
 export function SectionHeader() {
   const { pathname } = useLocation();
-  const place = PLACES.find((p) => pathname.startsWith(p.to));
+  const place = [...PLACES, ...MINI_APPS].find((p) => pathname.startsWith(p.to));
 
   useEffect(() => {
     if (!place) return;

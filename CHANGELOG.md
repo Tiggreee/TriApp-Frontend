@@ -13,6 +13,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Avatars are drawn with DiceBear 11; a saved name and style now produces a different character.
 
 ### Added
+- Three offline mini apps on the home screen: Pintar (four original colouring pages with undo), Piano (free play and two guided traditional songs) and Contar (counting and adding up to ten).
 - Maquillaje and Tips pages, a downloadable capybara avatar and an installable PWA.
 - Instrumentos: a real-time ukulele sopranino tuner (microphone pitch detection in Hz, three higher tunings (A-D-F#-B, Bb-Eb-G-C, D-G-B-E) with string-gauge notes, four string cards that light up for the string being played, the natural G-C-E-A tuning as default, auto and manual string selection, reference tone).
 
