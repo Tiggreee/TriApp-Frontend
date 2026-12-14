@@ -12,10 +12,7 @@ export interface RunObject {
 }
 
 export type RunEvent =
-  | { type: 'star'; combo: number }
-  | { type: 'hop' }
-  | { type: 'stumble' }
-  | { type: 'done' };
+  { type: 'star'; combo: number } | { type: 'hop' } | { type: 'stumble' } | { type: 'done' };
 
 export interface RunnerState {
   t: number;
