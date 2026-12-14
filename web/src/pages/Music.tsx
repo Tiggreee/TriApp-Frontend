@@ -1,27 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { Icon } from '../components/Icon';
-import { PageTitle } from '../components/PageTitle';
+import { SectionHeader } from '../components/SectionHeader';
 import { useFavorites } from '../hooks/useFavorites';
-import { useHistoryList } from '../hooks/useHistoryList';
 import { usePreviewPlayer } from '../hooks/usePreviewPlayer';
 import { useUnlock } from '../hooks/useUnlock';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { searchTracks, type Track } from '../lib/itunes';
-import { speak } from '../lib/speech';
+import { usePrefs } from '../lib/prefs';
 import { useSession } from '../state/session';
 
-const IDEAS = ['Rondas infantiles', 'Cri-Cri', 'Canciones de cuna', 'Para bailar', 'K-pop'];
+const IDEAS = ['Bad Bunny', 'lofi chill', 'Karol G', 'K-pop', 'baladas 80s'];
 const trackKey = (t: Track) => t.trackId;
+const spotifyLink = (t: Track) =>
+  `https://open.spotify.com/search/${encodeURIComponent(`${t.trackName} ${t.artistName}`)}`;
 
 export default function Music() {
   const { isRegistered } = useSession();
   const unlock = useUnlock();
   const [term, setTerm] = useState('');
   const [query, setQuery] = useState('');
-  const [history, addHistory] = useHistoryList('music-history');
+  const [prefs, update] = usePrefs();
   const favorites = useFavorites<Track>('music', trackKey, 'music-favs');
   const player = usePreviewPlayer();
+  const [playing, setPlaying] = useState<Track | null>(null);
 
   const results = useQuery({
     queryKey: ['tracks', query],
@@ -35,7 +36,8 @@ export default function Music() {
     if (!clean) return;
     setTerm(clean);
     setQuery(clean);
-    addHistory(clean);
+    const others = prefs.recent.filter((r) => r.toLowerCase() !== clean.toLowerCase());
+    update({ recent: [clean, ...others].slice(0, 6) });
   }
 
   const voice = useVoiceSearch(search);
@@ -45,158 +47,113 @@ export default function Music() {
     search(term);
   }
 
+  const tracks = query ? (results.data ?? []) : favorites.items;
+  const chips = prefs.recent.length > 0 ? prefs.recent : IDEAS;
+
+  function note() {
+    if (results.isFetching) return 'Buscando…';
+    if (results.isError) return 'No hay conexión. Intenta de nuevo.';
+    if (query && results.data?.length === 0) return 'Sin resultados. Prueba con otra búsqueda.';
+    if (query) return `${tracks.length} resultados · vista previa de 30 s, cortesía de Apple`;
+    return favorites.items.length > 0 ? 'Tus favoritos' : 'Busca una canción para empezar.';
+  }
+
   return (
     <>
-      <PageTitle
-        icon="note"
-        tone="pink"
-        title="Música"
-        subtitle="Escucha un pedacito de tus canciones"
-      />
-
-      <form className="searchbar" onSubmit={submit} role="search">
-        <input
-          className="input"
-          type="search"
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-          placeholder="¿Qué quieres escuchar?"
-          aria-label="Buscar canciones o artistas"
-        />
-        {voice.supported && (
-          <button
-            type="button"
-            className={`btn btn--purple btn--icon${voice.listening ? ' is-listening' : ''}`}
-            onClick={isRegistered ? voice.start : unlock}
-            aria-label="Buscar con la voz"
-          >
-            <Icon name="mic" />
-            {!isRegistered && (
-              <span className="lock-dot" aria-hidden="true">
-                <Icon name="lock" />
-              </span>
-            )}
+      <SectionHeader />
+      <section className="r-stack">
+        <form className="r-search" onSubmit={submit} role="search">
+          <input
+            type="search"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Canción, artista o álbum"
+            aria-label="Buscar canciones o artistas"
+          />
+          {voice.supported && (
+            <button
+              type="button"
+              className="r-search__voice"
+              onClick={isRegistered ? voice.start : unlock}
+              aria-label="Buscar por voz"
+              aria-pressed={voice.listening}
+            >
+              {voice.listening ? '■' : 'Voz'}
+            </button>
+          )}
+          <button type="submit" className="r-btn r-btn--primary">
+            Buscar
           </button>
-        )}
-        <button type="submit" className="btn btn--green">
-          <Icon name="search" /> Buscar
-        </button>
-      </form>
+        </form>
 
-      <div className="chips" role="group" aria-label="Ideas para buscar">
-        {IDEAS.map((idea) => (
-          <button key={idea} type="button" className="chip" onClick={() => search(idea)}>
-            {idea}
-          </button>
-        ))}
-      </div>
+        <div className="r-row">
+          <span className="r-eyebrow">{prefs.recent.length > 0 ? 'Recientes' : 'Ideas'}</span>
+          {chips.map((chip) => (
+            <button key={chip} type="button" className="r-chip" onClick={() => search(chip)}>
+              {chip}
+            </button>
+          ))}
+        </div>
 
-      {results.isFetching && <p className="status">Buscando música…</p>}
-      {results.isError && <p className="status">No pudimos buscar ahora. Intenta otra vez.</p>}
-      {results.data && results.data.length === 0 && !results.isFetching && (
-        <p className="status">No encontramos nada. ¡Prueba con otra palabra!</p>
-      )}
+        <span role="status" className="r-muted">
+          {note()}
+        </span>
 
-      {results.data && results.data.length > 0 && (
-        <ul className="tracks">
-          {results.data.map((track) => {
-            const playing = player.playingId === track.trackId;
-            const fav = favorites.isFavorite(track);
-            return (
-              <li key={track.trackId} className={`track${playing ? ' is-playing' : ''}`}>
-                <button
-                  type="button"
-                  className="track__play"
-                  onClick={() => track.previewUrl && player.toggle(track.trackId, track.previewUrl)}
-                  aria-label={`${playing ? 'Pausar' : 'Escuchar'} ${track.trackName}`}
-                >
-                  <img
-                    src={track.artworkUrl100.replace('100x100', '200x200')}
-                    alt=""
-                    width="96"
-                    height="96"
-                    loading="lazy"
-                  />
-                  <span className="track__btn">
-                    <Icon name={playing ? 'pause' : 'play'} />
-                  </span>
-                </button>
-                <div className="track__info">
-                  <strong>{track.trackName}</strong>
-                  <span className="muted">{track.artistName}</span>
-                </div>
-                <button
-                  type="button"
-                  className={`btn btn--ghost btn--icon heart${fav ? ' is-on' : ''}`}
-                  onClick={isRegistered ? () => favorites.toggle(track) : unlock}
-                  aria-pressed={fav}
-                  aria-label={fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}
-                >
-                  <Icon name={isRegistered ? 'heart' : 'lock'} filled={fav} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {history.length > 0 && (
-        <section className="stack">
-          <h2>Lo último que buscaste</h2>
-          <div className="chips">
-            {history.map((h) => (
-              <button key={h} type="button" className="chip" onClick={() => search(h)}>
-                {h}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {favorites.items.length > 0 && (
-        <section className="stack">
-          <h2>Tus favoritas</h2>
-          <ul className="tracks">
-            {favorites.items.map((track) => {
-              const playing = player.playingId === track.trackId;
+        {tracks.length > 0 && (
+          <ul className="r-tracks">
+            {tracks.map((track) => {
+              const on = player.playingId === track.trackId;
+              const fav = favorites.isFavorite(track);
               return (
-                <li key={track.trackId} className={`track${playing ? ' is-playing' : ''}`}>
+                <li key={track.trackId} data-on={on}>
                   <button
                     type="button"
-                    className="track__play"
+                    className="r-tracks__play"
                     onClick={() => {
-                      speak(track.trackName);
-                      if (track.previewUrl) player.toggle(track.trackId, track.previewUrl);
+                      if (!track.previewUrl) return;
+                      setPlaying(track);
+                      player.toggle(track.trackId, track.previewUrl);
                     }}
-                    aria-label={`${playing ? 'Pausar' : 'Escuchar'} ${track.trackName}`}
+                    aria-pressed={on}
+                    aria-label={`${on ? 'Pausar' : 'Escuchar'} ${track.trackName}`}
                   >
-                    <img src={track.artworkUrl100} alt="" width="96" height="96" loading="lazy" />
-                    <span className="track__btn">
-                      <Icon name={playing ? 'pause' : 'play'} />
-                    </span>
+                    <img src={track.artworkUrl100} alt="" width="52" height="52" loading="lazy" />
+                    <span aria-hidden="true">{on ? '❚❚' : '▶'}</span>
                   </button>
-                  <div className="track__info">
-                    <strong>{track.trackName}</strong>
-                    <span className="muted">{track.artistName}</span>
-                  </div>
+                  <span className="r-tracks__info">
+                    <b>{track.trackName}</b>
+                    <span>{track.artistName}</span>
+                  </span>
                   <button
                     type="button"
-                    className="btn btn--ghost btn--icon heart is-on"
-                    onClick={() => favorites.toggle(track)}
-                    aria-label="Quitar de favoritos"
+                    className="r-tracks__fav"
+                    onClick={isRegistered ? () => favorites.toggle(track) : unlock}
+                    aria-pressed={fav}
+                    aria-label={fav ? 'Quitar de favoritos' : 'Agregar a favoritos'}
                   >
-                    <Icon name="heart" filled />
+                    {fav ? '♥' : '♡'}
                   </button>
+                  <a href={spotifyLink(track)} target="_blank" rel="noopener noreferrer">
+                    Abrir
+                  </a>
                 </li>
               );
             })}
           </ul>
-        </section>
-      )}
+        )}
 
-      <p className="muted small">
-        Vistas previas cortas cortesía de Apple. Solo música sin lenguaje para adultos.
-      </p>
+        {playing && player.playingId === playing.trackId && (
+          <div className="r-now">
+            <span className="r-eyebrow">Sonando</span>
+            <b>
+              {playing.trackName} · {playing.artistName}
+            </b>
+            <div className="r-now__bar">
+              <div style={{ width: `${player.progress}%` }} />
+            </div>
+          </div>
+        )}
+      </section>
     </>
   );
 }

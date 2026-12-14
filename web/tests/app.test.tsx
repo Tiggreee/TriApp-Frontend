@@ -40,8 +40,16 @@ async function solveGate(user: ReturnType<typeof userEvent.setup>) {
 describe('Renatown', () => {
   it('greets and lists every place in town', () => {
     renderApp();
-    expect(screen.getByRole('heading', { name: /hola/i })).toBeInTheDocument();
-    for (const name of ['Música', 'Juegos', 'Colores', 'Mi personaje', 'Brillos', 'Consejos']) {
+    expect(screen.getByRole('heading', { name: /pueblo de las capibaras/i })).toBeInTheDocument();
+    for (const name of [
+      'Música',
+      'Colores',
+      'Avatar',
+      'Maquillaje',
+      'Tips',
+      'Instrumentos',
+      'Juegos',
+    ]) {
       expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     }
   });
@@ -50,7 +58,7 @@ describe('Renatown', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole('button', { name: /brillos/i }));
+    await user.click(screen.getByRole('button', { name: /maquillaje/i }));
     expect(await screen.findByRole('dialog', { name: /solo para papás/i })).toBeInTheDocument();
 
     await solveGate(user);
@@ -81,13 +89,13 @@ describe('Instrumentos', () => {
     const user = userEvent.setup();
     renderApp('/instruments');
     expect(await screen.findByRole('heading', { name: /instrumentos/i })).toBeInTheDocument();
-    expect(screen.getByTestId('target-hz')).toHaveTextContent('659.26');
+    expect(screen.getByTestId('target-hz')).toHaveTextContent('880');
     await user.click(screen.getByRole('button', { name: /cuerda siguiente/i }));
-    expect(screen.getByTestId('target-hz')).toHaveTextContent('493.88');
+    expect(screen.getByTestId('target-hz')).toHaveTextContent('659.3');
     await user.click(screen.getByRole('button', { name: 'A D F# B' }));
-    expect(screen.getByTestId('target-hz')).toHaveTextContent('493.88');
+    expect(screen.getByTestId('target-hz')).toHaveTextContent('493.9');
     await user.click(screen.getByRole('button', { name: /cuerda 4, a4/i }));
-    expect(screen.getByTestId('target-hz')).toHaveTextContent('440.00');
+    expect(screen.getByTestId('target-hz')).toHaveTextContent('440');
   });
 });
 

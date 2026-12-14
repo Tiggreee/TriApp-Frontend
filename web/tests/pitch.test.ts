@@ -72,7 +72,7 @@ describe('note frequencies', () => {
   it('builds each sopranino tuning as a transposition of G-C-E-A', () => {
     const [instrument] = INSTRUMENTS;
     const base = [noteToHz('A4'), noteToHz('E4'), noteToHz('C4'), noteToHz('G4')];
-    const steps: Record<string, number> = { adfb: 2, bebgc: 3, dgbe: 7 };
+    const steps: Record<string, number> = { gcea: 12, adfb: 2, bebgc: 3, dgbe: 7 };
     for (const tuning of instrument.tunings) {
       const shift = steps[tuning.id] ?? 0;
       tuning.strings.forEach((string, i) => {

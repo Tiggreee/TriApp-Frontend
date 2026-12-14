@@ -1,190 +1,152 @@
-import { Avatar as DiceBearAvatar, Style } from '@dicebear/core';
-import adventurer from '@dicebear/styles/adventurer.json';
-import bigSmile from '@dicebear/styles/big-smile.json';
-import bottts from '@dicebear/styles/bottts.json';
-import funEmoji from '@dicebear/styles/fun-emoji.json';
-import lorelei from '@dicebear/styles/lorelei.json';
-import personas from '@dicebear/styles/personas.json';
-import { type FormEvent, useMemo, useState } from 'react';
-import { Icon } from '../components/Icon';
-import { PageTitle } from '../components/PageTitle';
-import { useFavorites } from '../hooks/useFavorites';
-import { useHistoryList } from '../hooks/useHistoryList';
-import { useUnlock } from '../hooks/useUnlock';
+import { Link } from 'react-router';
+import { SectionHeader } from '../components/SectionHeader';
+import { art } from '../data/places';
+import { usePrefs } from '../lib/prefs';
 import { sfx } from '../lib/sound';
-import { speak } from '../lib/speech';
 import { useSession } from '../state/session';
 
-const STYLES = [
-  { id: 'lorelei', name: 'Princesa', style: new Style<unknown>(lorelei) },
-  { id: 'adventurer', name: 'Aventurera', style: new Style<unknown>(adventurer) },
-  { id: 'big-smile', name: 'Sonrisota', style: new Style<unknown>(bigSmile) },
-  { id: 'bottts', name: 'Robot', style: new Style<unknown>(bottts) },
-  { id: 'personas', name: 'Personas', style: new Style<unknown>(personas) },
-  { id: 'fun-emoji', name: 'Emoji', style: new Style<unknown>(funEmoji) },
-] as const;
+const OUTFITS = [
+  { id: 'out-natural', label: 'Natural' },
+  { id: 'avatar', label: 'Flores' },
+  { id: 'out-chef', label: 'Chef' },
+  { id: 'out-astro', label: 'Astronauta' },
+  { id: 'out-doctor', label: 'Doctora' },
+  { id: 'out-fire', label: 'Bombera' },
+];
 
-type StyleId = (typeof STYLES)[number]['id'];
-type SavedAvatar = { key: string; name: string; style: StyleId };
+const BACKGROUNDS = [
+  { name: 'Durazno', hue: 25 },
+  { name: 'Vainilla', hue: 85 },
+  { name: 'Menta', hue: 150 },
+  { name: 'Cielo', hue: 220 },
+  { name: 'Lila', hue: 300 },
+  { name: 'Rosa', hue: 350 },
+];
+const background = (hue: number) => `oklch(0.9 0.06 ${hue})`;
 
-// Avatars are drawn right here in the browser: the child's name never leaves the device.
-function avatarUri(styleId: StyleId, seed: string): string {
-  const entry = STYLES.find((s) => s.id === styleId) ?? STYLES[0];
-  return new DiceBearAvatar(entry.style, { seed }).toDataUri();
+const SIZE = 1080;
+
+async function download(name: string, outfit: string, color: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('No canvas');
+  const image = new Image();
+  image.src = art(outfit);
+  await Promise.all([image.decode(), document.fonts.load("700 72px 'Fredoka Variable'")]);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const scale = Math.min(760 / image.width, 800 / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  ctx.drawImage(image, (SIZE - width) / 2, SIZE - height - 90, width, height);
+  ctx.fillStyle = '#3a2533';
+  ctx.font = "700 72px 'Fredoka Variable', sans-serif";
+  ctx.fillText(name, 70, 130);
+  const link = document.createElement('a');
+  link.download = `${name}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
 }
 
+const pick = (length: number) => Math.floor(Math.random() * length);
+
 export default function Avatar() {
-  const { isRegistered } = useSession();
-  const unlock = useUnlock();
-  const [name, setName] = useState('');
-  const [styleId, setStyleId] = useState<StyleId>('lorelei');
-  const [current, setCurrent] = useState<{ name: string; style: StyleId } | null>(null);
-  const [recent, addRecent] = useHistoryList('avatar-history', 10);
-  const favorites = useFavorites<SavedAvatar>('avatar', (a) => a.key);
-
-  const previewSeed = name.trim().toLowerCase() || 'renata';
-  const previews = useMemo(() => STYLES.map((s) => avatarUri(s.id, previewSeed)), [previewSeed]);
-  const currentUri = current ? avatarUri(current.style, current.name) : null;
-  const saved: SavedAvatar | null = current
-    ? { key: `${current.name}-${current.style}`, ...current }
-    : null;
-  const isSaved = saved ? favorites.isFavorite(saved) : false;
-
-  function generate(next?: { name: string; style: StyleId }) {
-    const target = next ?? { name: name.trim().toLowerCase(), style: styleId };
-    if (!target.name) return;
-    setCurrent(target);
-    addRecent(`${target.name}|${target.style}`);
-    sfx.win();
-    speak(target.name);
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    generate();
-  }
+  const [prefs, update] = usePrefs();
+  const { showToast } = useSession();
+  const outfit = OUTFITS.find((o) => o.id === prefs.acc) ?? OUTFITS[1];
+  const bg = BACKGROUNDS[prefs.bg] ?? BACKGROUNDS[0];
+  if (!outfit || !bg) return null;
 
   return (
     <>
-      <PageTitle
-        icon="face"
-        tone="green"
-        title="Mi personaje"
-        subtitle="Escribe un nombre y crea tu personaje"
-      />
+      <SectionHeader />
+      <section className="r-split">
+        <div className="r-avatar" style={{ background: background(bg.hue) }}>
+          <img src={art(outfit.id)} alt={`Capibara ${outfit.label.toLowerCase()}`} />
+          <span>{prefs.name}</span>
+        </div>
 
-      <form className="stack" onSubmit={submit}>
-        <label className="field">
-          ¿Cómo se llama?
-          <input
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Renata"
-            maxLength={30}
-            autoComplete="off"
-          />
-        </label>
+        <div className="r-stack r-stack--wide">
+          <label className="r-field">
+            Nombre
+            <input
+              value={prefs.name}
+              maxLength={30}
+              autoComplete="off"
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </label>
 
-        <fieldset className="styles">
-          <legend>Elige tu estilo</legend>
-          {STYLES.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              className="style-tile"
-              aria-pressed={styleId === s.id}
-              onClick={() => {
-                setStyleId(s.id);
-                sfx.pop();
-              }}
-            >
-              <img src={previews[i]} alt="" width="96" height="96" />
-              <span>{s.name}</span>
-            </button>
-          ))}
-        </fieldset>
-
-        <button type="submit" className="btn btn--green" disabled={!name.trim()}>
-          <Icon name="sparkle" /> ¡Crear mi personaje!
-        </button>
-      </form>
-
-      {current && currentUri && saved && (
-        <section className="card avatar-result" aria-live="polite">
-          <img
-            key={currentUri}
-            className="avatar-result__img"
-            src={currentUri}
-            alt={`Personaje de ${current.name}`}
-          />
-          <h2 className="capitalize">{current.name}</h2>
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <button
-              type="button"
-              className={`btn btn--ghost${isSaved ? ' is-on' : ''}`}
-              onClick={isRegistered ? () => favorites.toggle(saved) : unlock}
-              aria-pressed={isSaved}
-            >
-              <Icon name={isRegistered ? 'heart' : 'lock'} filled={isSaved} />
-              {isSaved ? 'Guardado' : 'Guardar'}
-            </button>
-            <a
-              className="btn btn--blue"
-              href={currentUri}
-              download={`personaje-${current.name}.svg`}
-            >
-              <Icon name="download" /> Descargar
-            </a>
-          </div>
-        </section>
-      )}
-
-      {recent.length > 0 && (
-        <section className="stack">
-          <h2>Personajes recientes</h2>
-          <div className="recent">
-            {recent.map((entry) => {
-              const [n = '', s = 'lorelei'] = entry.split('|');
-              const id = (STYLES.some((x) => x.id === s) ? s : 'lorelei') as StyleId;
-              return (
+          <fieldset className="r-field">
+            <legend>Atuendo</legend>
+            <div className="r-row">
+              {OUTFITS.map((o) => (
                 <button
-                  key={entry}
+                  key={o.id}
                   type="button"
-                  className="recent__item"
+                  className="r-chip"
+                  aria-pressed={o.id === outfit.id}
                   onClick={() => {
-                    setName(n);
-                    setStyleId(id);
-                    generate({ name: n, style: id });
+                    update({ acc: o.id });
+                    sfx.pop();
                   }}
                 >
-                  <img src={avatarUri(id, n)} alt="" width="72" height="72" />
-                  <span className="capitalize">{n}</span>
+                  {o.label}
                 </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+              ))}
+            </div>
+          </fieldset>
 
-      {favorites.items.length > 0 && (
-        <section className="stack">
-          <h2>Tus guardados</h2>
-          <div className="recent">
-            {favorites.items.map((a) => (
-              <button
-                key={a.key}
-                type="button"
-                className="recent__item"
-                onClick={() => generate({ name: a.name, style: a.style })}
-              >
-                <img src={avatarUri(a.style, a.name)} alt="" width="72" height="72" />
-                <span className="capitalize">{a.name}</span>
-              </button>
-            ))}
+          <fieldset className="r-field">
+            <legend>Fondo</legend>
+            <div className="r-row">
+              {BACKGROUNDS.map((b, i) => (
+                <button
+                  key={b.name}
+                  type="button"
+                  className="r-dot"
+                  style={{ background: background(b.hue) }}
+                  aria-label={`Fondo ${b.name}`}
+                  aria-pressed={b.name === bg.name}
+                  onClick={() => update({ bg: i })}
+                />
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="r-row">
+            <button
+              type="button"
+              className="r-btn"
+              onClick={() => {
+                download(prefs.name.trim() || 'Capi', outfit.id, background(bg.hue)).catch(() =>
+                  showToast('No pudimos crear la imagen. Intenta otra vez.'),
+                );
+              }}
+            >
+              Descargar imagen
+            </button>
+            <button
+              type="button"
+              className="r-btn r-btn--primary"
+              onClick={() => {
+                update({
+                  acc: OUTFITS[pick(OUTFITS.length)]?.id ?? outfit.id,
+                  bg: pick(BACKGROUNDS.length),
+                });
+                sfx.win();
+              }}
+            >
+              Sorpréndeme
+            </button>
           </div>
-        </section>
-      )}
+
+          <Link to="/avatar/personajes" className="r-more">
+            Más personajes dibujados con tu nombre →
+          </Link>
+        </div>
+      </section>
     </>
   );
 }

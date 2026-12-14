@@ -7,12 +7,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 ## [Unreleased]
 
 ### Changed
+- New design, "El pueblo de las capibaras": pink-to-lilac navbar, Casa Morada home, redrawn Música, Colores, Avatar and Instrumentos pages.
 - Dependencies updated to their current releases, including Helmet 9, Motion 15, Stripe 23, jsdom 31, jest-dom 8, mongodb-memory-server 12, pnpm 12, actions/checkout 7 and actions/setup-node 7.
 - Node 22.22.2 or newer is now required.
 - Avatars are drawn with DiceBear 11; a saved name and style now produces a different character.
 
 ### Added
-- Instrumentos: a real-time ukulele sopranino tuner (microphone pitch detection in Hz, three higher tunings (A-D-F#-B, Bb-Eb-G-C, D-G-B-E) with string-gauge notes, a metal-style ukulele with four peg buttons that light up for the string being played, auto and manual string selection, reference tone).
+- Maquillaje and Tips pages, a downloadable capybara avatar and an installable PWA.
+- Instrumentos: a real-time ukulele sopranino tuner (microphone pitch detection in Hz, three higher tunings (A-D-F#-B, Bb-Eb-G-C, D-G-B-E) with string-gauge notes, four string cards that light up for the string being played, the natural G-C-E-A tuning as default, auto and manual string selection, reference tone).
 
 ## [2.0.0] - 2026-09-19
 
