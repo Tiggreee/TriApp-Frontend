@@ -8,9 +8,7 @@ export interface MemoryState {
 }
 
 export type MemoryAction =
-  | { type: 'flip'; index: number }
-  | { type: 'resolve' }
-  | { type: 'reset'; state: MemoryState };
+  { type: 'flip'; index: number } | { type: 'resolve' } | { type: 'reset'; state: MemoryState };
 
 export function createMemory(
   memberIds: readonly string[],

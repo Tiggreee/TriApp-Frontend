@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export function usePreviewPlayer() {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playingId, setPlayingId] = useState<number | null>(null);
+  const [progress, setProgress] = useState(0);
 
   useEffect(
     () => () => {
@@ -14,6 +15,7 @@ export function usePreviewPlayer() {
 
   const toggle = useCallback(
     (id: number, url: string) => {
+      setProgress(0);
       if (audio.current && playingId === id) {
         audio.current.pause();
         setPlayingId(null);
@@ -21,6 +23,9 @@ export function usePreviewPlayer() {
       }
       audio.current?.pause();
       const next = new Audio(url);
+      next.ontimeupdate = () => {
+        if (next.duration) setProgress((next.currentTime / next.duration) * 100);
+      };
       next.onended = () => setPlayingId((current) => (current === id ? null : current));
       next.onerror = () => setPlayingId(null);
       audio.current = next;
@@ -30,5 +35,5 @@ export function usePreviewPlayer() {
     [playingId],
   );
 
-  return { playingId, toggle };
+  return { playingId, progress, toggle };
 }

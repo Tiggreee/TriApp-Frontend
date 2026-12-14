@@ -10,6 +10,9 @@ const Music = lazy(() => import('./pages/Music'));
 const Colors = lazy(() => import('./pages/Colors'));
 const Instruments = lazy(() => import('./pages/Instruments'));
 const Avatar = lazy(() => import('./pages/Avatar'));
+const Characters = lazy(() => import('./pages/Characters'));
+const Makeup = lazy(() => import('./pages/Makeup'));
+const Tips = lazy(() => import('./pages/Tips'));
 const Games = lazy(() => import('./pages/Games'));
 const RunnerGame = lazy(() => import('./pages/RunnerGame'));
 const PatternGame = lazy(() => import('./pages/PatternGame'));
@@ -19,7 +22,7 @@ const DanceGame = lazy(() => import('./pages/DanceGame'));
 const Premium = lazy(() => import('./pages/Premium'));
 const ContentBrowser = lazy(() => import('./pages/ContentBrowser'));
 
-// Brillos and Consejos stay behind a grown-up account, as before.
+// Maquillaje and Tips stay behind a grown-up account, as before.
 function RequireAccount({ children }: { children: ReactNode }) {
   const { isRegistered } = useSession();
   return isRegistered ? children : <Navigate to="/" replace />;
@@ -35,6 +38,23 @@ export function App() {
           <Route path="colors" element={<Colors />} />
           <Route path="instruments" element={<Instruments />} />
           <Route path="avatar" element={<Avatar />} />
+          <Route path="avatar/personajes" element={<Characters />} />
+          <Route
+            path="makeup"
+            element={
+              <RequireAccount>
+                <Makeup />
+              </RequireAccount>
+            }
+          />
+          <Route
+            path="tips"
+            element={
+              <RequireAccount>
+                <Tips />
+              </RequireAccount>
+            }
+          />
           <Route path="games" element={<Games />} />
           <Route path="games/run" element={<RunnerGame />} />
           <Route path="games/rhythm" element={<RhythmGame />} />
@@ -43,7 +63,7 @@ export function App() {
           <Route path="games/pattern" element={<PatternGame />} />
           <Route path="premium" element={<Premium />} />
           <Route
-            path="makeup"
+            path="makeup/tutoriales"
             element={
               <RequireAccount>
                 <ContentBrowser

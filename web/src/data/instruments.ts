@@ -43,6 +43,12 @@ export const INSTRUMENTS: [Instrument, ...Instrument[]] = [
     tagline: 'Cuatro cuerdas · empieza por la más delgada',
     tunings: [
       tuning(
+        'gcea',
+        'G C E A',
+        'Una octava arriba de la soprano. Es la afinación natural del sopranino.',
+        ['A5', 'E5', 'C5', 'G5'],
+      ),
+      tuning(
         'adfb',
         'A D F# B',
         'Un tono arriba del estándar. Seguro con cuerdas de soprano: más brillo y tensión moderada.',
@@ -64,4 +70,4 @@ export const INSTRUMENTS: [Instrument, ...Instrument[]] = [
   },
 ];
 
-export const DEFAULT_TUNING_ID = 'dgbe';
+export const DEFAULT_TUNING_ID = 'gcea';

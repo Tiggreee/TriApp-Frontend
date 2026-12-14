@@ -99,3 +99,11 @@ export function nearestTarget(freq: number, targets: number[]): { index: number;
   });
   return best;
 }
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+/** Name of the note closest to `freq`, such as "A5". */
+export function hzToNote(freq: number): string {
+  const midi = Math.round(12 * Math.log2(freq / 440)) + 69;
+  return `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+}

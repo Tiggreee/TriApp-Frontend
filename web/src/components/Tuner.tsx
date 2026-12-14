@@ -1,22 +1,17 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Tuning } from '../data/instruments';
 import { useTuner } from '../hooks/useTuner';
-import { centsOff, nearestTarget, tuneState } from '../lib/pitch';
+import { centsOff, hzToNote, nearestTarget, tuneState } from '../lib/pitch';
 import { getAudio } from '../lib/sound';
-import { Icon } from './Icon';
-import { MetalUkulele, type StringState } from './MetalUkulele';
 
-const METER_RANGE = 50;
+/** The needle stops this many cents away from the centre. */
+const METER_RANGE = 45;
 /** A note closer than this to a string counts as that string being played. */
 const AUTO_CENTS = 100;
 
-// Tuning-peg buttons on the headstock, as % of the artwork: strings 1 and 2 left, 3 and 4 right.
-const PEGS = [
-  { x: 35, y: 8.4 },
-  { x: 35, y: 19.5 },
-  { x: 65, y: 8.4 },
-  { x: 65, y: 19.5 },
-] as const;
+const letterOf = (note: string) => note.replace(/-?\d+$/, '');
+/** One decimal, dropped when it is zero: 880, 659.3. */
+const shortHz = (hz: number) => String(Math.round(hz * 10) / 10);
 
 function playReference(hz: number) {
   const ctx = getAudio();
@@ -33,12 +28,6 @@ function playReference(hz: number) {
   osc.start(now);
   osc.stop(now + 1.7);
 }
-
-const MESSAGES = {
-  low: 'Muy grave: aprieta',
-  high: 'Muy aguda: afloja',
-  ok: '¡Afinada! 🎉',
-} as const;
 
 export function Tuner({ name, tuning }: { name: string; tuning: Tuning }) {
   const { strings } = tuning;
@@ -65,138 +54,99 @@ export function Tuner({ name, tuning }: { name: string; tuning: Tuning }) {
   const target = strings[activeIndex] ?? strings[0];
   const cents = hz ? centsOff(hz, target.hz) : null;
   const state = cents === null ? null : tuneState(cents);
-  const offString = cents !== null && Math.abs(cents) > 150;
-  const clamped = cents === null ? 0 : Math.max(-METER_RANGE, Math.min(METER_RANGE, cents));
-  const needle = cents === null ? 50 : 50 + (clamped / METER_RANGE) * 50;
+  const needle = 50 + Math.max(-METER_RANGE, Math.min(METER_RANGE, cents ?? 0));
 
   const select = (next: number) => {
     setAuto(false);
     setIndex((next + strings.length) % strings.length);
   };
 
-  const stringStates: StringState[] = strings.map((_, i) =>
-    i !== activeIndex ? 'idle' : state === 'ok' ? 'ok' : 'target',
-  );
+  function verdict() {
+    if (!listening) return 'Micrófono apagado';
+    if (cents === null) return 'Toca la cuerda';
+    if (Math.abs(cents) > 150) return `Toca la cuerda ${target.number}`;
+    if (state === 'ok') return 'Afinada';
+    return state === 'low' ? 'Sube' : 'Baja';
+  }
+
+  const mic = {
+    idle: 'toca para escuchar',
+    starting: 'abriendo el micrófono…',
+    listening: 'escuchando',
+    denied: 'No pudimos usar el micrófono. Revisa los permisos del navegador.',
+    unsupported: 'Este navegador no puede usar el micrófono.',
+  }[status];
 
   return (
-    <section className="card tuner" aria-label={`Afinador de ${name}`}>
-      <div className="uke">
-        <MetalUkulele states={stringStates} />
+    <section className="r-split" aria-label={`Afinador de ${name}`}>
+      <div className="r-meter" data-state={listening ? (state ?? 'idle') : 'off'}>
+        <span className="r-eyebrow">Ukulele sopranino · cuerda {target.number}</span>
+        <div className="r-meter__note">
+          <b>{letterOf(target.note)}</b>
+          <span>
+            <span data-testid="heard-hz">{hz ? hz.toFixed(1) : '—'} Hz</span>
+            <small>{hz ? `Escucho ${hzToNote(hz)}` : ''}</small>
+          </span>
+        </div>
+        <div className="r-meter__track">
+          <i />
+          <b style={{ left: `${needle}%` }} />
+        </div>
+        <div className="r-meter__scale">
+          <span>Grave</span>
+          <strong aria-live="polite">{verdict()}</strong>
+          <span>Aguda</span>
+        </div>
+        <span role="status">
+          Objetivo <span data-testid="target-hz">{shortHz(target.hz)}</span> Hz · {mic}
+        </span>
+      </div>
 
-        <div
-          className="uke__pegs"
-          role="group"
-          aria-label="Cuerdas, de la más delgada a la más gruesa"
-        >
+      <div className="r-stack">
+        <div className="r-strings" role="group" aria-label="Cuerdas">
           {strings.map((s, i) => (
             <button
               key={s.number}
               type="button"
-              className="uke__peg"
-              style={{ left: `${PEGS[i]?.x}%`, top: `${PEGS[i]?.y}%` } as CSSProperties}
               aria-pressed={i === activeIndex}
               data-heard={i === heardIndex}
-              data-ok={i === heardIndex && state === 'ok'}
               aria-label={`Cuerda ${s.number}, ${s.note}, ${s.hz.toFixed(2)} hertz`}
               onClick={() => select(i)}
             >
-              <b>{s.number}</b>
-              <span>{s.note}</span>
+              <small>Cuerda {s.number}</small>
+              <b>{letterOf(s.note)}</b>
+              <small>{shortHz(s.hz)} Hz</small>
             </button>
           ))}
         </div>
-
-        <div className="uke__screen">
-          <p className="tuner__label">
-            Cuerda {target.number} · {target.note}
-          </p>
-          <p className="tuner__hz" data-testid="target-hz">
-            {target.hz.toFixed(2)} <small>Hz</small>
-          </p>
-
-          <div
-            className="tuner__meter"
-            data-state={state ?? 'idle'}
-            style={{ '--needle': `${needle}%` } as CSSProperties}
-          >
-            <div className="tuner__track">
-              <i className="tuner__zone" />
-              <i className="tuner__needle" />
-            </div>
-            <div className="tuner__scale" aria-hidden="true">
-              <span>−50</span>
-              <span>0</span>
-              <span>+50</span>
-            </div>
-          </div>
-
-          <div className="tuner__read" aria-live="polite">
-            {listening && hz && cents !== null && state ? (
-              <>
-                <p className="tuner__heard" data-testid="heard-hz">
-                  {hz.toFixed(1)} Hz{' '}
-                  <small>
-                    ({cents > 0 ? '+' : ''}
-                    {Math.round(cents)} cents)
-                  </small>
-                </p>
-                <p className="tuner__msg" data-state={state}>
-                  {offString ? `Toca la cuerda ${target.number}` : MESSAGES[state]}
-                </p>
-              </>
-            ) : (
-              <p className="tuner__msg tuner__msg--idle">
-                {status === 'denied' && 'Permite el micrófono para poder afinar.'}
-                {status === 'unsupported' && 'Este navegador no puede usar el micrófono.'}
-                {status === 'starting' && 'Abriendo el micrófono…'}
-                {status === 'listening' &&
-                  (auto ? 'Toca una cuerda…' : `Toca la cuerda ${target.number}…`)}
-                {status === 'idle' && 'Enciende el micrófono y toca una cuerda.'}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="tuner__actions">
         <button
           type="button"
-          className="btn btn--ghost btn--icon"
-          onClick={() => select(activeIndex - 1)}
-          aria-label="Cuerda anterior"
-        >
-          <Icon name="back" />
-        </button>
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={auto}
-          aria-label="Selección automática de cuerda"
-          onClick={() => setAuto((on) => !on)}
-        >
-          {auto ? 'Auto' : 'Manual'}
-        </button>
-        <button
-          type="button"
-          className="btn btn--ghost btn--icon"
-          onClick={() => select(activeIndex + 1)}
-          aria-label="Cuerda siguiente"
-        >
-          <Icon name="next" />
-        </button>
-      </div>
-      <div className="tuner__actions">
-        <button
-          type="button"
-          className={`btn ${listening ? 'btn--orange' : 'btn--green'}`}
+          className="r-btn r-btn--primary"
           onClick={listening ? stop : () => void start()}
           aria-pressed={listening}
         >
-          <Icon name="mic" /> {listening ? 'Apagar micrófono' : 'Encender micrófono'}
+          {listening ? 'Apagar micrófono' : 'Activar micrófono'}
         </button>
-        <button type="button" className="btn btn--blue" onClick={() => playReference(target.hz)}>
-          <Icon name="volume" /> Escuchar nota
-        </button>
+        <div className="r-row">
+          <button type="button" className="r-chip" onClick={() => select(activeIndex - 1)}>
+            Cuerda anterior
+          </button>
+          <button type="button" className="r-chip" onClick={() => select(activeIndex + 1)}>
+            Cuerda siguiente
+          </button>
+          <button type="button" className="r-chip" onClick={() => playReference(target.hz)}>
+            Escuchar nota
+          </button>
+          <button
+            type="button"
+            className="r-chip"
+            aria-label="Selección automática de cuerda"
+            aria-pressed={auto}
+            onClick={() => setAuto((on) => !on)}
+          >
+            {auto ? 'Auto' : 'Manual'}
+          </button>
+        </div>
       </div>
     </section>
   );

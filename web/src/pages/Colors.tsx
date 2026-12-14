@@ -1,208 +1,160 @@
-import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, type FormEvent, useState } from 'react';
-import { Icon } from '../components/Icon';
-import { PageTitle } from '../components/PageTitle';
+import { useState } from 'react';
+import { SectionHeader } from '../components/SectionHeader';
 import { useFavorites } from '../hooks/useFavorites';
 import { useUnlock } from '../hooks/useUnlock';
-import { isValidHex, spanishColorName } from '../lib/colors';
+import { oklchToHex, spanishColorName } from '../lib/colors';
 import { sfx } from '../lib/sound';
 import { speak } from '../lib/speech';
 import { useSession } from '../state/session';
 
-const MODES = [
-  { id: 'monochrome', name: 'Uno solo' },
-  { id: 'analogic', name: 'Vecinos' },
-  { id: 'complement', name: 'Opuestos' },
-  { id: 'triad', name: 'Triángulo' },
-  { id: 'quad', name: 'Cuadrado' },
-] as const;
-
-const BASES = [
-  { hex: 'FF69B4', name: 'rosa' },
-  { hex: 'FFD700', name: 'dorado' },
-  { hex: '4ECDC4', name: 'turquesa' },
-  { hex: 'AA5CDB', name: 'morado' },
-  { hex: 'FF6B9D', name: 'flor' },
-  { hex: '95E1D3', name: 'menta' },
+const SCHEMES: Record<string, number[]> = {
+  Análoga: [-40, -20, 0, 20, 40],
+  Complementaria: [0, 15, 180, 195, 165],
+  Tríada: [0, 120, 240, 20, 140],
+};
+const SHADES = [
+  { name: 'Bruma', l: 0.86 },
+  { name: 'Pétalo', l: 0.76 },
+  { name: 'Centro', l: 0.66 },
+  { name: 'Profundo', l: 0.56 },
+  { name: 'Noche', l: 0.46 },
 ];
+const CHROMA = 0.12;
 
-interface Scheme {
-  colors: { hex: { value: string } }[];
-}
-
-async function fetchScheme(hex: string, mode: string, signal?: AbortSignal): Promise<Scheme> {
-  const res = await fetch(`https://www.thecolorapi.com/scheme?hex=${hex}&mode=${mode}&count=5`, {
-    signal,
-  });
-  if (!res.ok) throw new Error('No pudimos mezclar colores ahora');
-  return (await res.json()) as Scheme;
-}
-
-type SavedPalette = { key: string; hex: string; mode: string; colors: string[] };
+// `hue` is missing on palettes saved before the redesign.
+type SavedPalette = { key: string; mode: string; colors: string[]; hue?: number };
 
 export default function Colors() {
-  const { isRegistered, showToast } = useSession();
+  const { isRegistered } = useSession();
   const unlock = useUnlock();
-  const [hex, setHex] = useState('FF69B4');
-  const [mode, setMode] = useState<(typeof MODES)[number]['id']>('analogic');
-  const [custom, setCustom] = useState('');
+  const [hue, setHue] = useState(300);
+  const [scheme, setScheme] = useState('Análoga');
+  const [copied, setCopied] = useState('');
   const favorites = useFavorites<SavedPalette>('color', (p) => p.key);
 
-  const scheme = useQuery({
-    queryKey: ['scheme', hex, mode],
-    queryFn: ({ signal }) => fetchScheme(hex, mode, signal),
-    staleTime: 10 * 60_000,
+  const palette = (SCHEMES[scheme] ?? []).map((offset, i) => {
+    const h = (((hue + offset) % 360) + 360) % 360;
+    const shade = SHADES[i] ?? { name: '', l: 0.66 };
+    return {
+      name: shade.name,
+      css: `oklch(${shade.l} ${CHROMA} ${h})`,
+      hex: oklchToHex(shade.l, CHROMA, h),
+    };
   });
+  const current: SavedPalette = {
+    key: `${hue}-${scheme}`,
+    mode: scheme,
+    colors: palette.map((c) => c.hex),
+    hue,
+  };
+  const isSaved = favorites.isFavorite(current);
 
-  const colors = scheme.data?.colors.map((c) => c.hex.value) ?? [];
-  const saved: SavedPalette = { key: `${hex}-${mode}`, hex, mode, colors };
-  const isSaved = favorites.isFavorite(saved);
-
-  function pick(color: string) {
-    const name = spanishColorName(color);
+  function copy(hex: string) {
     sfx.pop();
-    speak(name);
-    navigator.clipboard?.writeText(color).then(
-      () => showToast(`${name} · ${color} copiado`),
-      () => {},
+    speak(spanishColorName(hex));
+    navigator.clipboard?.writeText(hex).then(
+      () => setCopied(`Copiado ${hex}`),
+      () => setCopied(`No se pudo copiar ${hex}`),
     );
   }
 
-  function submitCustom(event: FormEvent) {
-    event.preventDefault();
-    if (!isValidHex(custom)) {
-      showToast('Escribe un código como FF69B4');
+  function restore(saved: SavedPalette) {
+    if (saved.hue !== undefined && saved.mode in SCHEMES) {
+      setHue(saved.hue);
+      setScheme(saved.mode);
       return;
     }
-    setHex(custom.trim().replace('#', '').toUpperCase());
+    navigator.clipboard?.writeText(saved.colors.join(', ')).then(
+      () => setCopied('Copiados los códigos de tu paleta'),
+      () => setCopied(saved.colors.join(', ')),
+    );
   }
 
   return (
     <>
-      <PageTitle
-        icon="palette"
-        tone="orange"
-        title="Colores"
-        subtitle="Toca un color y mira qué amigos tiene"
-      />
-
-      <section className="stack" aria-labelledby="base-title">
-        <h2 id="base-title">1. Elige un color</h2>
-        <div className="swatches">
-          {BASES.map((base) => (
-            <button
-              key={base.hex}
-              type="button"
-              className="swatch"
-              style={{ background: `#${base.hex}` }}
-              aria-pressed={hex === base.hex}
-              aria-label={base.name}
-              onClick={() => {
-                setHex(base.hex);
-                sfx.pop();
-                speak(base.name);
-              }}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className="stack" aria-labelledby="mode-title">
-        <h2 id="mode-title">2. ¿Cómo los mezclamos?</h2>
-        <div className="chips">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className="chip"
-              aria-pressed={mode === m.id}
-              onClick={() => setMode(m.id)}
-            >
-              {m.name}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="card stack" aria-live="polite">
-        {scheme.isPending && <p className="status">Mezclando colores…</p>}
-        {scheme.isError && <p className="status">No pudimos mezclar ahora. Intenta otra vez.</p>}
-        {colors.length > 0 && (
-          <>
-            <div className="bubbles">
-              {colors.map((color, i) => (
-                <button
-                  // biome-ignore lint/suspicious/noArrayIndexKey: palette can repeat a colour
-                  key={i}
-                  type="button"
-                  className="bubble"
-                  style={{ '--bubble': color, '--i': i } as CSSProperties}
-                  onClick={() => pick(color)}
-                  aria-label={`${spanishColorName(color)}, ${color}. Toca para escuchar y copiar`}
-                >
-                  <span>{spanishColorName(color)}</span>
-                </button>
-              ))}
-            </div>
-            <div className="row">
-              <button
-                type="button"
-                className={`btn btn--ghost${isSaved ? ' is-on' : ''}`}
-                onClick={isRegistered ? () => favorites.toggle(saved) : unlock}
-                aria-pressed={isSaved}
-              >
-                <Icon name={isRegistered ? 'heart' : 'lock'} filled={isSaved} />
-                {isSaved ? 'Guardada' : 'Guardar paleta'}
-              </button>
-              <span className="muted small">
-                Toca una bolita: dice su nombre y copia el código.
-              </span>
-            </div>
-          </>
-        )}
-      </section>
-
-      <details className="card advanced">
-        <summary>Para grandes: escribir un código de color</summary>
-        <form className="row" onSubmit={submitCustom}>
+      <SectionHeader />
+      <section className="r-stack">
+        <div className="r-panel r-hue">
+          <b>Tono base</b>
           <input
-            className="input"
-            value={custom}
-            onChange={(e) => setCustom(e.target.value)}
-            placeholder="FF69B4"
-            aria-label="Código de color"
-            maxLength={7}
+            type="range"
+            aria-label="Tono base"
+            min="0"
+            max="360"
+            value={hue}
+            onChange={(e) => setHue(Number(e.target.value))}
           />
-          <button type="submit" className="btn btn--blue">
-            Usar
-          </button>
-        </form>
-      </details>
-
-      {favorites.items.length > 0 && (
-        <section className="stack">
-          <h2>Tus paletas</h2>
-          <div className="saved">
-            {favorites.items.map((p) => (
+          <output>{hue}°</output>
+          <div className="r-row">
+            {Object.keys(SCHEMES).map((name) => (
               <button
-                key={p.key}
+                key={name}
                 type="button"
-                className="saved__palette"
-                onClick={() => {
-                  setHex(p.hex);
-                  if (MODES.some((m) => m.id === p.mode)) setMode(p.mode as typeof mode);
-                }}
-                aria-label="Ver esta paleta"
+                className="r-chip"
+                aria-pressed={scheme === name}
+                onClick={() => setScheme(name)}
               >
-                {p.colors.map((c, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: palette can repeat a colour
-                  <i key={i} style={{ background: c }} />
-                ))}
+                {name}
               </button>
             ))}
           </div>
-        </section>
-      )}
+        </div>
+
+        <div className="r-swatches">
+          {palette.map((color) => (
+            <button
+              key={color.name}
+              type="button"
+              className="r-swatch"
+              onClick={() => copy(color.hex)}
+              aria-label={`${color.name}, ${color.hex}. Toca para copiar`}
+            >
+              <i style={{ background: color.css }} />
+              <span>
+                <b>{color.name}</b>
+                <code>{color.hex}</code>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <span role="status" className="r-muted">
+          {copied || 'Toca un color para copiar su código.'}
+        </span>
+
+        <div className="r-row">
+          <button
+            type="button"
+            className="r-chip"
+            aria-pressed={isSaved}
+            onClick={isRegistered ? () => favorites.toggle(current) : unlock}
+          >
+            {isSaved ? 'Paleta guardada' : 'Guardar paleta'}
+          </button>
+        </div>
+
+        {favorites.items.length > 0 && (
+          <div className="r-stack">
+            <h2 className="r-eyebrow">Tus paletas</h2>
+            <div className="r-row">
+              {favorites.items.map((saved) => (
+                <button
+                  key={saved.key}
+                  type="button"
+                  className="r-palette"
+                  onClick={() => restore(saved)}
+                  aria-label="Ver esta paleta"
+                >
+                  {saved.colors.map((c, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: palette can repeat a colour
+                    <i key={i} style={{ background: c }} />
+                  ))}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
     </>
   );
 }

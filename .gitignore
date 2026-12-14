@@ -8,3 +8,9 @@ node_modules/
 dist/
 coverage/
 .vercel/
+
+# WebP copies of the capybara art, generated at build time
+web/public/capys/*.webp
+
+# WebP copies of the capybara art, generated at build time
+web/public/capys/*.webp

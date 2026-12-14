@@ -1,20 +1,17 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { PLACES } from '../data/places';
 import { speak } from '../lib/speech';
 import { useSession } from '../state/session';
 import { AuthDialog } from './AuthDialog';
 import { Backdrop } from './Backdrop';
 import { HelpDialog } from './HelpDialog';
-import { Icon, type IconName } from './Icon';
+import { Icon } from './Icon';
+import { InstallButton } from './InstallButton';
 import { ParentGate } from './ParentGate';
 
-const DOCK: { to: string; label: string; icon: IconName; end?: boolean }[] = [
-  { to: '/', label: 'Inicio', icon: 'home', end: true },
-  { to: '/music', label: 'Música', icon: 'note' },
-  { to: '/games', label: 'Juegos', icon: 'gamepad' },
-  { to: '/colors', label: 'Colores', icon: 'palette' },
-  { to: '/avatar', label: 'Personaje', icon: 'face' },
-];
+// Pages that keep the earlier town look (and its day/night theme).
+const CLASSIC = ['/games', '/premium', '/consejos', '/makeup/tutoriales', '/avatar/personajes'];
 
 function formatRemaining(ms: number) {
   const total = Math.ceil(ms / 1000);
@@ -45,84 +42,65 @@ export function Shell() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to top on every route change
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    // On narrow screens the navbar scrolls sideways: keep the current section visible.
+    document
+      .querySelector('.r-nav [aria-current="page"]')
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }, [pathname]);
 
   const { overlay, closeOverlay } = session;
+  const classic = CLASSIC.some((path) => pathname.startsWith(path));
 
   return (
-    <div className="app">
-      <Backdrop />
+    <div className={classic ? 'app app--classic' : 'app r-app'}>
+      {classic && <Backdrop />}
 
-      <header className="topbar">
-        <NavLink to="/" className="brand" aria-label="Renatown, ir al inicio">
-          <img src="/unicorn.svg" alt="" width="46" height="46" />
-          <span className="brand__text">
-            <small>Bienvenida a</small>
-            <b>Renatown</b>
-          </span>
-        </NavLink>
-
-        <div className="topbar__actions">
+      <header className="r-nav">
+        <div className="r-nav__inner">
+          <Link to="/" className="r-brand" aria-label="Renata's Finder, ir al inicio">
+            <span className="r-brand__logo">
+              <img src="/capys/logo.webp" alt="" width="36" height="36" />
+            </span>
+            <span>Renata's Finder</span>
+          </Link>
           {session.trial.active && (
-            <span className="badge" title="Premium de prueba">
+            <span className="r-trial" title="Premium de prueba">
               <Icon name="crown" /> {formatRemaining(session.trial.remainingMs)}
             </span>
           )}
-          {full.supported && (
-            <button
-              type="button"
-              className="btn btn--ghost btn--icon"
-              onClick={full.toggle}
-              aria-label={full.on ? 'Salir de pantalla completa' : 'Pantalla completa'}
-              aria-pressed={full.on}
-            >
-              <Icon name="expand" />
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn--ghost btn--icon"
-            onClick={() => {
-              session.toggleSound();
-            }}
-            aria-label={session.sound ? 'Apagar el sonido' : 'Encender el sonido'}
-            aria-pressed={session.sound}
-          >
-            <Icon name={session.sound ? 'volume' : 'mute'} />
-          </button>
-          <button
-            type="button"
-            className="btn btn--purple btn--small"
-            onClick={() => session.askParent(() => navigate('/premium'))}
-          >
-            <Icon name="shield" /> Papás
-          </button>
+          <InstallButton />
+          <nav aria-label="Secciones">
+            {PLACES.map((place) => (
+              <NavLink key={place.to} to={place.to} onClick={() => speak(place.label)}>
+                {place.label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
       </header>
 
-      <main className="page" id="main">
+      <main className={classic ? 'page' : 'r-main'} id="main">
         <Outlet />
       </main>
 
-      <footer className="signature">
-        <span>Hecho con cariño por Tigre Dev</span>
-        <span>Sin anuncios · Sin rastreo · Solo diversión</span>
+      <footer className="r-foot">
+        <Link to="/games">Juegos</Link>
+        <button type="button" onClick={() => session.askParent(() => navigate('/premium'))}>
+          Zona de papás
+        </button>
+        <button type="button" onClick={session.openHelp}>
+          ¿Cómo se juega?
+        </button>
+        <button type="button" onClick={session.toggleSound} aria-pressed={session.sound}>
+          {session.sound ? 'Sonido encendido' : 'Sonido apagado'}
+        </button>
+        {full.supported && (
+          <button type="button" onClick={full.toggle} aria-pressed={full.on}>
+            Pantalla completa
+          </button>
+        )}
+        <span>Hecho con cariño por Tigre Dev · Sin anuncios · Sin rastreo</span>
       </footer>
-
-      <nav className="dock" aria-label="Lugares del pueblo">
-        {DOCK.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className="dock__item"
-            onClick={() => speak(item.label)}
-          >
-            <Icon name={item.icon} />
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
-      </nav>
 
       {session.toast && (
         <div className="toast" role="status">

@@ -12,12 +12,12 @@ const TIPS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'palette',
     title: 'Colores',
-    text: 'Toca un color y aparece una paleta mágica. Toca una bolita para escuchar su nombre.',
+    text: 'Mueve el tono y aparece una paleta. Toca un color para escuchar su nombre y copiarlo.',
   },
   {
     icon: 'face',
-    title: 'Avatares',
-    text: 'Escribe un nombre y crea tu personaje. Puedes guardarlo.',
+    title: 'Avatar',
+    text: 'Ponle nombre a tu capibara, elige su atuendo y descarga la imagen.',
   },
   {
     icon: 'gamepad',

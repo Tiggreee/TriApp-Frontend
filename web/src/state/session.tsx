@@ -24,10 +24,7 @@ import {
 type Theme = 'light' | 'dark';
 
 export type Overlay =
-  | { kind: 'gate'; onPass: () => void }
-  | { kind: 'auth' }
-  | { kind: 'help' }
-  | null;
+  { kind: 'gate'; onPass: () => void } | { kind: 'auth' } | { kind: 'help' } | null;
 
 interface SessionValue {
   user: api.User | null;
