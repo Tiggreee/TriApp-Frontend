@@ -1,5 +1,10 @@
-import { adventurer, bigSmile, bottts, funEmoji, lorelei, personas } from '@dicebear/collection';
-import { createAvatar } from '@dicebear/core';
+import { Avatar as DiceBearAvatar, Style } from '@dicebear/core';
+import adventurer from '@dicebear/styles/adventurer.json';
+import bigSmile from '@dicebear/styles/big-smile.json';
+import bottts from '@dicebear/styles/bottts.json';
+import funEmoji from '@dicebear/styles/fun-emoji.json';
+import lorelei from '@dicebear/styles/lorelei.json';
+import personas from '@dicebear/styles/personas.json';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { PageTitle } from '../components/PageTitle';
@@ -11,12 +16,12 @@ import { speak } from '../lib/speech';
 import { useSession } from '../state/session';
 
 const STYLES = [
-  { id: 'lorelei', name: 'Princesa', style: lorelei },
-  { id: 'adventurer', name: 'Aventurera', style: adventurer },
-  { id: 'big-smile', name: 'Sonrisota', style: bigSmile },
-  { id: 'bottts', name: 'Robot', style: bottts },
-  { id: 'personas', name: 'Personas', style: personas },
-  { id: 'fun-emoji', name: 'Emoji', style: funEmoji },
+  { id: 'lorelei', name: 'Princesa', style: new Style<unknown>(lorelei) },
+  { id: 'adventurer', name: 'Aventurera', style: new Style<unknown>(adventurer) },
+  { id: 'big-smile', name: 'Sonrisota', style: new Style<unknown>(bigSmile) },
+  { id: 'bottts', name: 'Robot', style: new Style<unknown>(bottts) },
+  { id: 'personas', name: 'Personas', style: new Style<unknown>(personas) },
+  { id: 'fun-emoji', name: 'Emoji', style: new Style<unknown>(funEmoji) },
 ] as const;
 
 type StyleId = (typeof STYLES)[number]['id'];
@@ -25,7 +30,7 @@ type SavedAvatar = { key: string; name: string; style: StyleId };
 // Avatars are drawn right here in the browser: the child's name never leaves the device.
 function avatarUri(styleId: StyleId, seed: string): string {
   const entry = STYLES.find((s) => s.id === styleId) ?? STYLES[0];
-  return createAvatar(entry.style as never, { seed }).toDataUri();
+  return new DiceBearAvatar(entry.style, { seed }).toDataUri();
 }
 
 export default function Avatar() {
