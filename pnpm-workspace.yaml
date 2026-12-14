@@ -6,3 +6,5 @@ allowBuilds:
   mongodb-memory-server: true
 overrides:
   '@types/node': ^24.0.0
+  'glob@11': ^14.0.6
+  'minimatch@10': ^11.0.8
